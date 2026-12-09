@@ -39,11 +39,39 @@ import {
   subscribeNewsletter,
   updateUserName,
 } from "./portal";
+import { storagePut } from "./storage";
 
 const finiteNumber = z.number().finite();
 const nonNegativeInt = finiteNumber.int().nonnegative();
 const optionalNonNegativeInt = nonNegativeInt.optional();
 const optionalNonNegativeNumber = finiteNumber.nonnegative().optional();
+const MAX_PROPERTY_IMAGE_BYTES = 8 * 1024 * 1024;
+const propertyImageTypes = {
+  "image/jpeg": {
+    extension: "jpg",
+    signature: (bytes: Buffer) =>
+      bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff,
+  },
+  "image/png": {
+    extension: "png",
+    signature: (bytes: Buffer) =>
+      bytes
+        .subarray(0, 8)
+        .equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])),
+  },
+  "image/gif": {
+    extension: "gif",
+    signature: (bytes: Buffer) =>
+      bytes.subarray(0, 6).toString("ascii") === "GIF87a" ||
+      bytes.subarray(0, 6).toString("ascii") === "GIF89a",
+  },
+  "image/webp": {
+    extension: "webp",
+    signature: (bytes: Buffer) =>
+      bytes.subarray(0, 4).toString("ascii") === "RIFF" &&
+      bytes.subarray(8, 12).toString("ascii") === "WEBP",
+  },
+} as const;
 
 const listingInput = z
   .object({
@@ -133,6 +161,29 @@ const adminPropertyInput = z.object({
   tourUrl: z.string().trim().max(2000).nullable().optional(),
   developmentId: nonNegativeInt.nullable().optional(),
 });
+const adminPropertyImageInput = z.object({
+  propertyId: nonNegativeInt,
+  contentType: z.enum(["image/jpeg", "image/png", "image/gif", "image/webp"]),
+  dataBase64: z.string().min(1).max(12_000_000),
+});
+
+function decodePropertyImage(input: z.infer<typeof adminPropertyImageInput>) {
+  const descriptor = propertyImageTypes[input.contentType];
+  const data = Buffer.from(input.dataBase64, "base64");
+  if (!data.length || data.length > MAX_PROPERTY_IMAGE_BYTES) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "Images must be smaller than 8 MB.",
+    });
+  }
+  if (!descriptor.signature(data)) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "The uploaded file is not a valid supported image.",
+    });
+  }
+  return { data, extension: descriptor.extension };
+}
 
 const requestInput = z.object({
   type: z.enum([
@@ -312,6 +363,16 @@ export const appRouter = router({
       }),
     adminStats: adminProcedure.query(() => getAdminStats()),
     adminProperties: adminProcedure.query(() => listAdminProperties()),
+    uploadPropertyImage: adminProcedure
+      .input(adminPropertyImageInput)
+      .mutation(async ({ input }) => {
+        const { data, extension } = decodePropertyImage(input);
+        return storagePut(
+          `properties/${input.propertyId}/image.${extension}`,
+          data,
+          input.contentType
+        );
+      }),
     updateProperty: adminProcedure
       .input(adminPropertyInput)
       .mutation(({ input }) => {

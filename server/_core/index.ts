@@ -8,6 +8,7 @@ import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 import { renderRobots, renderSitemap } from "../seoDocuments";
+import { registerStorageProxy } from "./storageProxy";
 
 async function startServer() {
   const app = express();
@@ -32,6 +33,7 @@ async function startServer() {
       .type("application/javascript")
       .send(publicPlatformScript());
   });
+  registerStorageProxy(app);
   registerOAuthRoutes(app);
   // tRPC API
   app.use(

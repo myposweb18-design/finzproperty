@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Save } from "lucide-react";
+import { Save, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import type { Property } from "@shared/marketplace";
@@ -84,6 +84,7 @@ export function AdminPropertyEditor({
     selected ? toDraft(selected) : null
   );
   const update = trpc.portal.updateProperty.useMutation();
+  const upload = trpc.portal.uploadPropertyImage.useMutation();
   const utils = trpc.useUtils();
   useEffect(() => {
     if (selected) setDraft(toDraft(selected));
@@ -98,6 +99,56 @@ export function AdminPropertyEditor({
         .filter(Boolean) ?? [],
     [draft?.gallery]
   );
+  const uploadFiles = async (
+    files: FileList | null,
+    target: "main" | "gallery"
+  ) => {
+    if (!files?.length || !draft || !selected) return;
+    try {
+      const uploaded: string[] = [];
+      for (const file of Array.from(files)) {
+        if (
+          !file.type ||
+          !["image/jpeg", "image/png", "image/gif", "image/webp"].includes(
+            file.type
+          )
+        ) {
+          throw new Error("Only JPG, PNG, GIF and WebP images are supported.");
+        }
+        if (file.size > 8 * 1024 * 1024) {
+          throw new Error("Each image must be smaller than 8 MB.");
+        }
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        let binary = "";
+        for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+          binary += String.fromCharCode(
+            ...bytes.subarray(offset, offset + 0x8000)
+          );
+        }
+        const result = await upload.mutateAsync({
+          propertyId: selected.id,
+          contentType: file.type as
+            | "image/jpeg"
+            | "image/png"
+            | "image/gif"
+            | "image/webp",
+          dataBase64: btoa(binary),
+        });
+        uploaded.push(result.url);
+      }
+      if (target === "main" && uploaded[0]) updateField("image", uploaded[0]);
+      if (target === "gallery" && uploaded.length) {
+        updateField("gallery", [...galleryPreview, ...uploaded].join("\n"));
+      }
+      toast.success(
+        `${uploaded.length} image${uploaded.length === 1 ? "" : "s"} uploaded`
+      );
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Image upload failed"
+      );
+    }
+  };
   if (!properties.length)
     return (
       <p className="mt-4 text-sm text-[#7d898f]">
@@ -195,8 +246,8 @@ export function AdminPropertyEditor({
               Card content and media
             </h3>
             <p className="mt-1 text-xs text-[#7d898f]">
-              Use one URL per line for gallery images and amenities. Images must
-              be publicly reachable URLs or local /media paths.
+              Upload JPG, PNG, GIF or WebP files up to 8 MB, or use one URL per
+              line for gallery images and amenities.
             </p>
           </div>
           <button
@@ -311,18 +362,31 @@ export function AdminPropertyEditor({
             onChange={value => updateField("posted", value)}
             placeholder="4 hours ago"
           />
-          <Field
-            label="Main image URL / local path"
-            value={draft.image}
-            onChange={value => updateField("image", value)}
-            className="md:col-span-2"
-          />
-          <TextArea
-            label="Gallery image URLs (one per line)"
-            value={draft.gallery}
-            onChange={value => updateField("gallery", value)}
-            className="md:col-span-2"
-          />
+          <div className="md:col-span-2 grid gap-3">
+            <Field
+              label="Main image URL / local path"
+              value={draft.image}
+              onChange={value => updateField("image", value)}
+            />
+            <UploadButton
+              label="Upload main image"
+              pending={upload.isPending}
+              onChange={files => uploadFiles(files, "main")}
+            />
+          </div>
+          <div className="md:col-span-2 grid gap-3">
+            <TextArea
+              label="Gallery image URLs (one per line)"
+              value={draft.gallery}
+              onChange={value => updateField("gallery", value)}
+            />
+            <UploadButton
+              label="Add gallery images"
+              multiple
+              pending={upload.isPending}
+              onChange={files => uploadFiles(files, "gallery")}
+            />
+          </div>
           <div className="md:col-span-2 rounded-xl bg-[#f7f5f0] p-3">
             <div className="flex gap-3 overflow-x-auto">
               {[draft.image, ...galleryPreview]
@@ -412,6 +476,36 @@ export function AdminPropertyEditor({
         </div>
       </form>
     </div>
+  );
+}
+
+function UploadButton({
+  label,
+  multiple = false,
+  pending,
+  onChange,
+}: {
+  label: string;
+  multiple?: boolean;
+  pending: boolean;
+  onChange: (files: FileList | null) => void;
+}) {
+  return (
+    <label className="inline-flex w-fit cursor-pointer items-center gap-2 rounded-full border border-[#d9c59a] bg-[#fffaf0] px-3 py-2 text-xs font-semibold text-[#8d6a2d] hover:bg-[#fff4d9]">
+      <Upload size={14} />
+      {pending ? "Uploading…" : label}
+      <input
+        type="file"
+        accept="image/jpeg,image/png,image/gif,image/webp"
+        multiple={multiple}
+        disabled={pending}
+        onChange={event => {
+          onChange(event.target.files);
+          event.currentTarget.value = "";
+        }}
+        className="sr-only"
+      />
+    </label>
   );
 }
 
