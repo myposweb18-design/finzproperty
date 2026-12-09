@@ -285,6 +285,34 @@ export type AdminPropertyUpdate = {
   developmentId?: number | null;
 };
 
+export type AdminPropertyCreate = AdminPropertyUpdate & {
+  isDemo?: boolean;
+};
+
+export async function createAdminProperty(input: AdminPropertyCreate) {
+  const db = await getDb();
+  const result = await db.insert(properties).values({
+    ...input,
+    gallery: JSON.stringify(input.gallery),
+    amenities: JSON.stringify(input.amenities),
+    isDemo: input.isDemo ?? false,
+  });
+  const id = Number(result[0].insertId);
+  const rows = await db
+    .select()
+    .from(properties)
+    .where(eq(properties.id, id))
+    .limit(1);
+  const agentRows = rows.length
+    ? await db
+        .select()
+        .from(agents)
+        .where(eq(agents.id, rows[0].agentId))
+        .limit(1)
+    : [];
+  return rows[0] ? hydrateProperty(rows[0], agentRows[0]) : undefined;
+}
+
 export async function updateAdminProperty(
   id: number,
   input: AdminPropertyUpdate
@@ -312,6 +340,13 @@ export async function updateAdminProperty(
         .limit(1)
     : [];
   return rows[0] ? hydrateProperty(rows[0], agentRows[0]) : undefined;
+}
+
+export async function deleteAdminProperty(id: number) {
+  const db = await getDb();
+  const result = await db.delete(properties).where(eq(properties.id, id));
+  if (!result[0].affectedRows) throw new Error("Property not found");
+  return { id };
 }
 
 export async function listMarketplaceAgents(

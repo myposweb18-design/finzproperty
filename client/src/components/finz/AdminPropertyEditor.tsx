@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Save, Upload } from "lucide-react";
+import { Plus, Save, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import type { Property } from "@shared/marketplace";
@@ -70,6 +70,78 @@ const toDraft = (property: Property): Draft => ({
   developmentId: property.developmentId ? String(property.developmentId) : "",
 });
 
+const newPropertyDraft: Draft = {
+  slug: "new-property",
+  title: "New property",
+  intent: "buy",
+  kind: "House",
+  location: "Colombo",
+  district: "Colombo",
+  city: "Colombo",
+  price: "0",
+  bedrooms: "0",
+  bathrooms: "0",
+  landSize: "",
+  floorArea: "",
+  image: "/media/photo-99b4b8fd399e8783.webp",
+  gallery: "/media/photo-99b4b8fd399e8783.webp",
+  featured: false,
+  verified: false,
+  tag: "NEW",
+  agentId: "1",
+  description: "Add a description for this property.",
+  amenities: "",
+  posted: "Just now",
+  status: "pending",
+  subtype: "",
+  shortTerm: false,
+  urgent: false,
+  ready: false,
+  offPlan: false,
+  videoUrl: "",
+  tourUrl: "",
+  developmentId: "",
+};
+
+const payloadFromDraft = (draft: Draft) => ({
+  slug: draft.slug,
+  title: draft.title,
+  intent: draft.intent,
+  kind: draft.kind,
+  location: draft.location,
+  district: draft.district,
+  city: draft.city,
+  price: Number(draft.price),
+  bedrooms: Number(draft.bedrooms),
+  bathrooms: Number(draft.bathrooms),
+  landSize: draft.landSize || null,
+  floorArea: draft.floorArea || null,
+  image: draft.image,
+  gallery: draft.gallery
+    .split("\n")
+    .map(value => value.trim())
+    .filter(Boolean),
+  featured: draft.featured,
+  verified: draft.verified,
+  tag: draft.tag || null,
+  agentId: Number(draft.agentId),
+  description: draft.description,
+  amenities: draft.amenities
+    .split("\n")
+    .map(value => value.trim())
+    .filter(Boolean),
+  posted: draft.posted,
+  status: draft.status,
+  subtype: draft.subtype || null,
+  shortTerm: draft.shortTerm,
+  urgent: draft.urgent,
+  ready: draft.ready,
+  offPlan: draft.offPlan,
+  videoUrl: draft.videoUrl || null,
+  tourUrl: draft.tourUrl || null,
+  developmentId: draft.developmentId ? Number(draft.developmentId) : null,
+});
+
 export function AdminPropertyEditor({
   properties,
 }: {
@@ -78,17 +150,24 @@ export function AdminPropertyEditor({
   const [selectedId, setSelectedId] = useState<number | null>(
     properties[0]?.id ?? null
   );
+  const [isCreating, setIsCreating] = useState(false);
   const selected =
     properties.find(property => property.id === selectedId) ?? properties[0];
   const [draft, setDraft] = useState<Draft | null>(
     selected ? toDraft(selected) : null
   );
   const update = trpc.portal.updateProperty.useMutation();
+  const create = trpc.portal.createProperty.useMutation();
+  const remove = trpc.portal.deleteProperty.useMutation();
   const upload = trpc.portal.uploadPropertyImage.useMutation();
   const utils = trpc.useUtils();
   useEffect(() => {
-    if (selected) setDraft(toDraft(selected));
-  }, [selected?.id]);
+    if (selected && !isCreating) setDraft(toDraft(selected));
+    if (!selected && properties[0] && !isCreating) {
+      setSelectedId(properties[0].id);
+      setDraft(toDraft(properties[0]));
+    }
+  }, [selected?.id, isCreating, properties]);
   const updateField = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setDraft(current => (current ? { ...current, [key]: value } : current));
   const galleryPreview = useMemo(
@@ -149,11 +228,96 @@ export function AdminPropertyEditor({
       );
     }
   };
-  if (!properties.length)
+  const payload = draft
+    ? {
+        slug: draft.slug,
+        title: draft.title,
+        intent: draft.intent,
+        kind: draft.kind,
+        location: draft.location,
+        district: draft.district,
+        city: draft.city,
+        price: Number(draft.price),
+        bedrooms: Number(draft.bedrooms),
+        bathrooms: Number(draft.bathrooms),
+        landSize: draft.landSize || null,
+        floorArea: draft.floorArea || null,
+        image: draft.image,
+        gallery: galleryPreview.length ? galleryPreview : [draft.image],
+        featured: draft.featured,
+        verified: draft.verified,
+        tag: draft.tag || null,
+        agentId: Number(draft.agentId),
+        description: draft.description,
+        amenities: draft.amenities
+          .split("\n")
+          .map(value => value.trim())
+          .filter(Boolean),
+        posted: draft.posted,
+        status: draft.status,
+        subtype: draft.subtype || null,
+        shortTerm: draft.shortTerm,
+        urgent: draft.urgent,
+        ready: draft.ready,
+        offPlan: draft.offPlan,
+        videoUrl: draft.videoUrl || null,
+        tourUrl: draft.tourUrl || null,
+        developmentId: draft.developmentId ? Number(draft.developmentId) : null,
+      }
+    : null;
+  const addProperty = async () => {
+    try {
+      const newProperty = await create.mutateAsync({
+        ...payloadFromDraft(newPropertyDraft),
+      });
+      if (!newProperty) throw new Error("Property was not created");
+      setIsCreating(false);
+      setSelectedId(newProperty.id);
+      setDraft(toDraft(newProperty));
+      toast.success("New property card created");
+      await Promise.all([
+        utils.portal.adminProperties.invalidate(),
+        utils.marketplace.listings.invalidate(),
+      ]);
+    } catch {
+      toast.error("We couldn't create the property card.");
+    }
+  };
+  const deleteProperty = async () => {
+    if (
+      !selected ||
+      !window.confirm(`Delete “${selected.title}”? This cannot be undone.`)
+    )
+      return;
+    try {
+      await remove.mutateAsync({ id: selected.id });
+      setSelectedId(null);
+      setDraft(null);
+      toast.success("Property card deleted");
+      await Promise.all([
+        utils.portal.adminProperties.invalidate(),
+        utils.marketplace.listings.invalidate(),
+      ]);
+    } catch {
+      toast.error("We couldn't delete this property card.");
+    }
+  };
+  if (!properties.length && !draft)
     return (
-      <p className="mt-4 text-sm text-[#7d898f]">
-        No property records are available to edit.
-      </p>
+      <div className="mt-6 rounded-2xl border border-dashed border-[#dcd6ca] bg-[#fffdf9] p-8 text-center">
+        <p className="text-sm text-[#7d898f]">
+          No property records are available to edit.
+        </p>
+        <button
+          type="button"
+          onClick={() => void addProperty()}
+          disabled={create.isPending}
+          className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#0b1f33] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-60"
+        >
+          <Plus size={14} />{" "}
+          {create.isPending ? "Creating…" : "Add new property"}
+        </button>
+      </div>
     );
   if (!draft || !selected) return null;
   const save = async (event: React.FormEvent) => {
@@ -250,13 +414,33 @@ export function AdminPropertyEditor({
               line for gallery images and amenities.
             </p>
           </div>
-          <button
-            disabled={update.isPending}
-            className="inline-flex items-center gap-2 rounded-full bg-[#0b1f33] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-60"
-          >
-            <Save size={14} />
-            {update.isPending ? "Saving…" : "Save changes"}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => void addProperty()}
+              disabled={create.isPending}
+              className="inline-flex items-center gap-2 rounded-full border border-[#d9c59a] bg-[#fffaf0] px-4 py-2.5 text-xs font-semibold text-[#8d6a2d] disabled:opacity-60"
+            >
+              <Plus size={14} />
+              {create.isPending ? "Creating…" : "Add new property"}
+            </button>
+            <button
+              type="button"
+              onClick={() => void deleteProperty()}
+              disabled={remove.isPending}
+              className="inline-flex items-center gap-2 rounded-full border border-[#e4b9b1] px-4 py-2.5 text-xs font-semibold text-[#a44e43] disabled:opacity-60"
+            >
+              <Trash2 size={14} />
+              {remove.isPending ? "Deleting…" : "Delete"}
+            </button>
+            <button
+              disabled={update.isPending}
+              className="inline-flex items-center gap-2 rounded-full bg-[#0b1f33] px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-60"
+            >
+              <Save size={14} />
+              {update.isPending ? "Saving…" : "Save changes"}
+            </button>
+          </div>
         </div>
         <div className="mt-6 grid gap-4 md:grid-cols-2">
           <Field

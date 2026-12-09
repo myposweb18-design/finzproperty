@@ -11,6 +11,8 @@ import {
 } from "./_core/trpc";
 import {
   createEnquiry,
+  createAdminProperty,
+  deleteAdminProperty,
   getMarketplaceProperty,
   listFavourites,
   listMarketplaceAgents,
@@ -373,6 +375,9 @@ export const appRouter = router({
       }),
     adminStats: adminProcedure.query(() => getAdminStats()),
     adminProperties: adminProcedure.query(() => listAdminProperties()),
+    createProperty: adminProcedure
+      .input(adminPropertyInput.omit({ id: true }))
+      .mutation(({ input }) => createAdminProperty(input)),
     uploadPropertyImage: adminProcedure
       .input(adminPropertyImageInput)
       .mutation(async ({ input }) => {
@@ -389,6 +394,9 @@ export const appRouter = router({
         const { id, ...property } = input;
         return updateAdminProperty(id, property);
       }),
+    deleteProperty: adminProcedure
+      .input(z.object({ id: nonNegativeInt }))
+      .mutation(({ input }) => deleteAdminProperty(input.id)),
     adminRequests: adminProcedure.query(() => getAdminRequests()),
     adminReports: adminProcedure.query(() => getAdminReports()),
     resolveRequest: adminProcedure
