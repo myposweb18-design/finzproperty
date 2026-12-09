@@ -760,7 +760,22 @@ export function Admin() {
   });
   if (loading) return <CenteredState text="Checking permissions…" />;
   if (!user)
-    return <CenteredState text="Please sign in to access operations." />;
+    return (
+      <div className="grid min-h-screen place-items-center bg-[#fffdf9] px-5">
+        <div className="text-center">
+          <p className="text-sm text-[#6f7c84]">
+            Please sign in to access operations.
+          </p>
+          <button
+            type="button"
+            onClick={startLogin}
+            className="mt-5 rounded-full bg-[#0b1f33] px-5 py-3 text-sm font-semibold text-white"
+          >
+            Sign in to admin
+          </button>
+        </div>
+      </div>
+    );
   if (!isAdmin)
     return (
       <>
