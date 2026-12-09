@@ -1,5 +1,6 @@
 import "dotenv/config";
 import express from "express";
+import path from "node:path";
 import { createServer } from "http";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { registerOAuthRoutes } from "./oauth";
@@ -19,6 +20,13 @@ async function startServer() {
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
   app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
+  app.use(
+    "/media/uploads",
+    express.static(
+      process.env.LOCAL_UPLOAD_DIR || path.join(process.cwd(), "uploads"),
+      { maxAge: "1d" }
+    )
+  );
   app.get("/robots.txt", (_req, res) =>
     res.type("text/plain").send(renderRobots())
   );
