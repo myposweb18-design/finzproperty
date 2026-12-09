@@ -104,6 +104,14 @@ export function SiteHeader({ solid = false }: { solid?: boolean }) {
         >
           {user ? "My account" : "Sign in"}
         </Link>
+        {user?.role === "admin" && (
+          <Link
+            href="/admin"
+            className="hidden shrink-0 rounded-full bg-[#0b1f33] px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#173856] xl:block"
+          >
+            Admin dashboard
+          </Link>
+        )}
         <button
           type="button"
           aria-label={open ? "Close menu" : "Open menu"}
@@ -134,6 +142,9 @@ export function SiteHeader({ solid = false }: { solid?: boolean }) {
               label: user ? "My account" : "Sign in / Register",
               href: "/account",
             },
+            ...(user?.role === "admin"
+              ? [{ label: "Admin dashboard", href: "/admin" }]
+              : []),
           ].map(link => (
             <Link
               key={link.href}
