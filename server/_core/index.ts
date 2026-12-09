@@ -9,9 +9,11 @@ import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 import { renderRobots, renderSitemap } from "../seoDocuments";
 import { registerStorageProxy } from "./storageProxy";
+import { registerStandaloneAdminRoutes } from "./standaloneAdminAuth";
 
 async function startServer() {
   const app = express();
+  app.set("trust proxy", 1);
   const server = createServer(app);
   // Configure body parser with larger size limit for file uploads
   app.use(express.json({ limit: "50mb" }));
@@ -34,6 +36,7 @@ async function startServer() {
       .send(publicPlatformScript());
   });
   registerStorageProxy(app);
+  registerStandaloneAdminRoutes(app);
   registerOAuthRoutes(app);
   // tRPC API
   app.use(

@@ -733,7 +733,11 @@ function GuestAccount({
 }
 
 export function Admin() {
-  const { user, loading } = useAuth();
+  const { user, loading, refresh } = useAuth();
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginError, setLoginError] = useState("");
+  const [loginPending, setLoginPending] = useState(false);
   const isAdmin = user?.role === "admin";
   const stats = trpc.portal.adminStats.useQuery(undefined, {
     enabled: isAdmin,
@@ -762,18 +766,81 @@ export function Admin() {
   if (!user)
     return (
       <div className="grid min-h-screen place-items-center bg-[#fffdf9] px-5">
-        <div className="text-center">
-          <p className="text-sm text-[#6f7c84]">
-            Please sign in to access operations.
+        <form
+          onSubmit={async event => {
+            event.preventDefault();
+            setLoginError("");
+            setLoginPending(true);
+            try {
+              const response = await fetch("/api/admin/login", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                credentials: "include",
+                body: JSON.stringify({
+                  email: loginEmail,
+                  password: loginPassword,
+                }),
+              });
+              const body = (await response.json().catch(() => null)) as {
+                error?: string;
+              } | null;
+              if (!response.ok) {
+                setLoginError(body?.error ?? "Unable to sign in.");
+                return;
+              }
+              setLoginPassword("");
+              await refresh();
+            } catch {
+              setLoginError("Unable to reach the login service.");
+            } finally {
+              setLoginPending(false);
+            }
+          }}
+          className="w-full max-w-md rounded-[24px] border border-[#e7e2d9] bg-white p-7 shadow-sm"
+        >
+          <p className="text-[11px] font-bold uppercase tracking-[0.17em] text-[#ad8436]">
+            FinzProperty operations
           </p>
+          <h1 className="mt-3 font-display text-3xl font-semibold text-[#0b1f33]">
+            Admin sign in
+          </h1>
+          <p className="mt-2 text-sm leading-6 text-[#6f7c84]">
+            Sign in with the administrator credentials configured on this
+            server.
+          </p>
+          <label className="mt-6 block text-xs font-semibold text-[#53616d]">
+            Email
+            <input
+              type="email"
+              autoComplete="username"
+              value={loginEmail}
+              onChange={event => setLoginEmail(event.target.value)}
+              className="mt-2 h-11 w-full rounded-xl border border-[#e7e2d9] px-3 text-sm font-normal outline-none focus:border-[#c7a455]"
+              required
+            />
+          </label>
+          <label className="mt-4 block text-xs font-semibold text-[#53616d]">
+            Password
+            <input
+              type="password"
+              autoComplete="current-password"
+              value={loginPassword}
+              onChange={event => setLoginPassword(event.target.value)}
+              className="mt-2 h-11 w-full rounded-xl border border-[#e7e2d9] px-3 text-sm font-normal outline-none focus:border-[#c7a455]"
+              required
+            />
+          </label>
+          {loginError && (
+            <p className="mt-4 text-sm text-[#a44e43]">{loginError}</p>
+          )}
           <button
-            type="button"
-            onClick={startLogin}
-            className="mt-5 rounded-full bg-[#0b1f33] px-5 py-3 text-sm font-semibold text-white"
+            type="submit"
+            disabled={loginPending}
+            className="mt-6 w-full rounded-full bg-[#0b1f33] px-5 py-3 text-sm font-semibold text-white disabled:opacity-60"
           >
-            Sign in to admin
+            {loginPending ? "Signing in…" : "Sign in"}
           </button>
-        </div>
+        </form>
       </div>
     );
   if (!isAdmin)

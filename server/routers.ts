@@ -40,6 +40,7 @@ import {
   updateUserName,
 } from "./portal";
 import { storagePut } from "./storage";
+import { STANDALONE_ADMIN_COOKIE } from "./_core/standaloneAdminAuth";
 
 const finiteNumber = z.number().finite();
 const nonNegativeInt = finiteNumber.int().nonnegative();
@@ -246,6 +247,15 @@ export const appRouter = router({
     logout: publicProcedure.mutation(({ ctx }) => {
       const cookieOptions = getSessionCookieOptions(ctx.req);
       ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
+      if (ctx.req.headers.cookie?.includes(`${STANDALONE_ADMIN_COOKIE}=`)) {
+        ctx.res.clearCookie(STANDALONE_ADMIN_COOKIE, {
+          httpOnly: true,
+          path: "/",
+          sameSite: "lax",
+          secure: ctx.req.secure,
+          maxAge: -1,
+        });
+      }
       return { success: true } as const;
     }),
   }),
