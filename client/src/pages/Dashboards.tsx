@@ -22,6 +22,7 @@ import { toast } from "sonner";
 import { SiteHeader } from "@/components/finz/SiteHeader";
 import { Footer } from "@/components/finz/Sections";
 import { PropertyCard } from "@/components/finz/PropertyCard";
+import { AdminPropertyEditor } from "@/components/finz/AdminPropertyEditor";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { startLogin } from "@/const";
 import { useProperties } from "@/lib/marketplace";
@@ -753,6 +754,10 @@ export function Admin() {
     onSuccess: () => reports.refetch(),
   });
   const properties = useProperties();
+  const adminProperties = trpc.portal.adminProperties.useQuery(undefined, {
+    enabled: isAdmin,
+    retry: false,
+  });
   if (loading) return <CenteredState text="Checking permissions…" />;
   if (!user)
     return <CenteredState text="Please sign in to access operations." />;
@@ -893,6 +898,28 @@ export function Admin() {
             </div>
           )}
         </div>
+        <section className="mt-8 rounded-[22px] border border-[#e5dfd4] bg-white p-6">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[0.17em] text-[#ad8436]">
+              Content management
+            </p>
+            <h2 className="mt-2 font-display text-2xl font-semibold">
+              Edit property cards
+            </h2>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-[#7c888f]">
+              Update the exact content displayed in marketplace cards and
+              property details. Changes are saved to the database and appear on
+              the public site after the next query refresh.
+            </p>
+          </div>
+          {adminProperties.isLoading ? (
+            <LoadingLine />
+          ) : adminProperties.error ? (
+            <ErrorLine />
+          ) : (
+            <AdminPropertyEditor properties={adminProperties.data ?? []} />
+          )}
+        </section>
       </main>
       <Footer />
     </div>

@@ -16,7 +16,9 @@ import {
   listMarketplaceAgents,
   listMarketplaceDevelopments,
   listMarketplaceProperties,
+  listAdminProperties,
   toggleFavourite,
+  updateAdminProperty,
 } from "./db";
 import {
   createListingReport,
@@ -86,6 +88,51 @@ const listingInput = z
 const email = z.string().trim().email().max(320);
 const name = z.string().trim().min(2).max(160);
 const message = z.string().trim().min(10).max(4000);
+const propertyKind = z.enum([
+  "House",
+  "Apartment",
+  "Land",
+  "Commercial",
+  "Bungalow",
+  "Villa",
+  "Studio",
+  "Annex",
+  "Hostel",
+  "Room",
+]);
+const adminPropertyInput = z.object({
+  id: nonNegativeInt,
+  slug: z.string().trim().min(1).max(220),
+  title: z.string().trim().min(1).max(220),
+  intent: z.enum(["buy", "rent"]),
+  kind: propertyKind,
+  location: z.string().trim().min(1).max(220),
+  district: z.string().trim().min(1).max(120),
+  city: z.string().trim().min(1).max(120),
+  price: finiteNumber.nonnegative(),
+  bedrooms: nonNegativeInt,
+  bathrooms: nonNegativeInt,
+  landSize: z.string().trim().max(80).nullable().optional(),
+  floorArea: z.string().trim().max(80).nullable().optional(),
+  image: z.string().trim().min(1).max(2000),
+  gallery: z.array(z.string().trim().min(1).max(2000)).max(20),
+  featured: z.boolean(),
+  verified: z.boolean(),
+  tag: z.string().trim().max(80).nullable().optional(),
+  agentId: nonNegativeInt,
+  description: z.string().trim().min(1).max(10000),
+  amenities: z.array(z.string().trim().min(1).max(160)).max(30),
+  posted: z.string().trim().max(80),
+  status: z.enum(["active", "pending", "sold"]),
+  subtype: z.string().trim().max(100).nullable().optional(),
+  shortTerm: z.boolean(),
+  urgent: z.boolean(),
+  ready: z.boolean(),
+  offPlan: z.boolean(),
+  videoUrl: z.string().trim().max(2000).nullable().optional(),
+  tourUrl: z.string().trim().max(2000).nullable().optional(),
+  developmentId: nonNegativeInt.nullable().optional(),
+});
 
 const requestInput = z.object({
   type: z.enum([
@@ -264,6 +311,13 @@ export const appRouter = router({
         return createListingReport({ ...input, userId: ctx.user?.id });
       }),
     adminStats: adminProcedure.query(() => getAdminStats()),
+    adminProperties: adminProcedure.query(() => listAdminProperties()),
+    updateProperty: adminProcedure
+      .input(adminPropertyInput)
+      .mutation(({ input }) => {
+        const { id, ...property } = input;
+        return updateAdminProperty(id, property);
+      }),
     adminRequests: adminProcedure.query(() => getAdminRequests()),
     adminReports: adminProcedure.query(() => getAdminReports()),
     resolveRequest: adminProcedure

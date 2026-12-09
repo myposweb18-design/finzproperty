@@ -241,6 +241,79 @@ export async function getMarketplaceProperty(
   return hydrateProperty(rows[0], agentRows[0]);
 }
 
+export async function listAdminProperties(): Promise<Property[]> {
+  const db = await getDb();
+  const rows = await db
+    .select()
+    .from(properties)
+    .orderBy(desc(properties.createdAt));
+  const agentRows = rows.length ? await db.select().from(agents) : [];
+  const byId = new Map(agentRows.map(row => [row.id, row]));
+  return rows.map(row => hydrateProperty(row, byId.get(row.agentId)));
+}
+
+export type AdminPropertyUpdate = {
+  slug: string;
+  title: string;
+  intent: "buy" | "rent";
+  kind: Property["kind"];
+  location: string;
+  district: string;
+  city: string;
+  price: number;
+  bedrooms: number;
+  bathrooms: number;
+  landSize?: string | null;
+  floorArea?: string | null;
+  image: string;
+  gallery: string[];
+  featured: boolean;
+  verified: boolean;
+  tag?: string | null;
+  agentId: number;
+  description: string;
+  amenities: string[];
+  posted: string;
+  status: "active" | "pending" | "sold";
+  subtype?: string | null;
+  shortTerm: boolean;
+  urgent: boolean;
+  ready: boolean;
+  offPlan: boolean;
+  videoUrl?: string | null;
+  tourUrl?: string | null;
+  developmentId?: number | null;
+};
+
+export async function updateAdminProperty(
+  id: number,
+  input: AdminPropertyUpdate
+) {
+  const db = await getDb();
+  const result = await db
+    .update(properties)
+    .set({
+      ...input,
+      gallery: JSON.stringify(input.gallery),
+      amenities: JSON.stringify(input.amenities),
+    })
+    .where(eq(properties.id, id));
+  if (!result[0].affectedRows) throw new Error("Property not found");
+  const rows = await db
+    .select()
+    .from(properties)
+    .where(eq(properties.id, id))
+    .limit(1);
+  const agentRows = rows.length
+    ? await db
+        .select()
+        .from(agents)
+        .where(eq(agents.id, rows[0].agentId))
+        .limit(1)
+    : [];
+  return rows[0] ? hydrateProperty(rows[0], agentRows[0]) : undefined;
+}
+
 export async function listMarketplaceAgents(
   input: { q?: string; location?: string } = {}
 ): Promise<Agent[]> {
