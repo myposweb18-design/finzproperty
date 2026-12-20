@@ -1,8 +1,8 @@
 export const businessContact = {
-  displayPhone: "+94 77 231 0421",
-  phone: "+94772310421",
-  telHref: "tel:+94772310421",
-  whatsappHref: "https://wa.me/94772310421",
+  displayPhone: "+94 77 224 0421",
+  phone: "+94772240421",
+  telHref: "tel:+94772240421",
+  whatsappHref: "https://wa.me/94772240421",
 } as const;
 
 export function normalizePhoneNumber(phone: string) {
