@@ -8,7 +8,7 @@ export function Logo({ light = false }: { light?: boolean }) {
       aria-label="FINZ PROPERTY home"
     >
       <img
-        src="/finz-property-logo.png"
+        src="/finz-property-logo-transparent.png"
         alt="FINZ PROPERTY"
         width={881}
         height={405}
