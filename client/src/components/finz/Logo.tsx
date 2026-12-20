@@ -4,7 +4,7 @@ export function Logo({ light = false }: { light?: boolean }) {
   return (
     <Link
       href="/"
-      className={`group inline-flex shrink-0 items-center ${light ? "rounded-md bg-white px-2 py-1" : ""}`}
+      className={`group inline-flex shrink-0 items-center ${light ? "rounded-md px-2 py-1" : ""}`}
       aria-label="FINZ PROPERTY home"
     >
       <img
